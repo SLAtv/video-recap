@@ -1,0 +1,23 @@
+[
+  {
+    "id": "good01",
+    "title": "El debate más picante de la semana",
+    "webpage_url": "https://www.youtube.com/watch?v=good01",
+    "duration": 5400,
+    "upload_date": "20260624"
+  },
+  {
+    "id": "short1",
+    "title": "Clip corto",
+    "webpage_url": "https://www.youtube.com/watch?v=short1",
+    "duration": 600,
+    "upload_date": "20260624"
+  },
+  {
+    "id": "oldvod",
+    "title": "Programa de la semana pasada",
+    "webpage_url": "https://www.youtube.com/watch?v=oldvod",
+    "duration": 5000,
+    "upload_date": "20260616"
+  }
+]
