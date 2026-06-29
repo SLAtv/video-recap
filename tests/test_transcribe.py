@@ -102,3 +102,28 @@ def test_transcribe_two_chunks_offsets_timestamps(tmp_path):
     )
     # dos chunks: segundo arranca en 600 -> segmento offseteado a 601
     assert [s.start for s in t.segments] == [1.0, 601.0]
+
+
+def test_transcribe_handles_attribute_style_segments(tmp_path):
+    audio = tmp_path / "video.wav"
+    audio.write_bytes(b"RIFF")
+
+    def fake_create(**kwargs):
+        return SimpleNamespace(segments=[SimpleNamespace(start=1.0, end=2.0, text="x")])
+
+    client = SimpleNamespace(audio=SimpleNamespace(transcriptions=SimpleNamespace(create=fake_create)))
+
+    def fake_split(src, start, end, dest):
+        dest.write_bytes(b"RIFF")
+        return dest
+
+    t = transcribe(
+        audio,
+        client=client,
+        max_chunk_seconds=600,
+        probe_duration=lambda p: 5.0,
+        split=fake_split,
+    )
+    assert len(t.segments) == 1
+    assert t.segments[0].start == 1.0
+    assert t.segments[0].text == "x"

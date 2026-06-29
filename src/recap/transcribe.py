@@ -5,6 +5,10 @@ from .models import Transcript, TranscriptSegment
 from .retry import call_with_retries
 
 
+def _seg_field(seg, name: str):
+    return seg[name] if isinstance(seg, dict) else getattr(seg, name)
+
+
 def compute_chunk_ranges(total_seconds: float, max_chunk_seconds: float) -> list[tuple[float, float]]:
     if total_seconds <= 0:
         return []
@@ -46,19 +50,16 @@ def _probe_duration(audio_path: Path) -> float:
 
 
 def merge_segments(
-    chunk_results: list[tuple[float, list]],
+    chunk_results: list[tuple[float, list[TranscriptSegment]]],
 ) -> list[TranscriptSegment]:
     merged: list[TranscriptSegment] = []
     for offset, segments in chunk_results:
         for seg in segments:
-            start = (seg.start if isinstance(seg, TranscriptSegment) else seg["start"]) + offset
-            end = (seg.end if isinstance(seg, TranscriptSegment) else seg["end"]) + offset
-            text = seg.text if isinstance(seg, TranscriptSegment) else seg["text"]
-            merged.append(TranscriptSegment(start=start, end=end, text=text))
+            merged.append(TranscriptSegment(start=seg.start + offset, end=seg.end + offset, text=seg.text))
     return merged
 
 
-def _transcribe_chunk(chunk_path: Path, *, client, model: str, language: str) -> list[dict]:
+def _transcribe_chunk(chunk_path: Path, *, client, model: str, language: str) -> list:
     def _call():
         with open(chunk_path, "rb") as f:
             return client.audio.transcriptions.create(
@@ -91,7 +92,11 @@ def transcribe(
         chunk = split(audio_path, start, end, work_dir / f"{audio_path.stem}_chunk_{i}.wav")
         raw = _transcribe_chunk(chunk, client=client, model=model, language=language)
         segs = [
-            TranscriptSegment(start=float(s["start"]), end=float(s["end"]), text=s["text"])
+            TranscriptSegment(
+                start=float(_seg_field(s, "start")),
+                end=float(_seg_field(s, "end")),
+                text=_seg_field(s, "text"),
+            )
             for s in raw
         ]
         chunk_results.append((start, segs))
