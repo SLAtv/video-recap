@@ -9,7 +9,7 @@ from groq import Groq
 
 from .config import Settings
 from .download_audio import download_audio
-from .find_vod import find_vod
+from .find_vod import find_vod, video_from_url
 from .send_draft import send_draft, send_notice
 from .transcribe import transcribe
 from .write_email import write_email
@@ -39,22 +39,27 @@ def run_pipeline(
     now: datetime.datetime | None = None,
     run_url: str | None = None,
     work_dir: Path | None = None,
+    video_url: str | None = None,
 ) -> None:
     now = now or datetime.datetime.now(tz=_ART)
-    target_date = now.astimezone(_ART).date() - datetime.timedelta(days=1)
     work_dir = work_dir or Path(tempfile.mkdtemp(prefix="recap_"))
 
     try:
-        video = find_vod(settings.youtube_channel, target_date=target_date)
-        if video is None:
-            send_notice(
-                "No encontré el programa de esta semana",
-                "<p>No apareció ningún VOD que cumpla los filtros (duración ≥ 45 min y "
-                "subido ayer). Revisá manualmente el canal.</p>",
-                to=settings.review_email,
-                api_key=settings.resend_api_key,
-            )
-            return
+        if video_url is not None:
+            # Modo manual: un episodio puntual, salteando find_vod.
+            video = video_from_url(video_url)
+        else:
+            target_date = now.astimezone(_ART).date() - datetime.timedelta(days=1)
+            video = find_vod(settings.youtube_channel, target_date=target_date)
+            if video is None:
+                send_notice(
+                    "No encontré el programa de esta semana",
+                    "<p>No apareció ningún VOD que cumpla los filtros (duración ≥ 45 min y "
+                    "subido ayer). Revisá manualmente el canal.</p>",
+                    to=settings.review_email,
+                    api_key=settings.resend_api_key,
+                )
+                return
 
         audio = download_audio(video, dest_dir=work_dir)
         transcript = transcribe(audio, client=Groq(api_key=settings.groq_api_key))

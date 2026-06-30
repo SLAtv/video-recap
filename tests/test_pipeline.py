@@ -89,3 +89,33 @@ def test_build_run_url():
     }
     assert pipeline.build_run_url(env) == "https://github.com/gian/recap/actions/runs/42"
     assert pipeline.build_run_url({}) is None
+
+
+def test_video_url_skips_find_vod(monkeypatch, tmp_path):
+    calls = _patch_components(monkeypatch)
+
+    def fail_find(*a, **k):
+        raise AssertionError("find_vod no debe llamarse cuando se pasa video_url")
+
+    monkeypatch.setattr(pipeline, "find_vod", fail_find)
+    monkeypatch.setattr(pipeline, "video_from_url", lambda url: VIDEO)
+
+    pipeline.run_pipeline(
+        SETTINGS, now=NOW, work_dir=tmp_path, video_url="https://youtu.be/ep123"
+    )
+    assert calls["draft_sent"] is True
+    assert calls["notices"] == []
+
+
+def test_video_url_failure_sends_error_notice(monkeypatch, tmp_path):
+    calls = _patch_components(monkeypatch)
+    monkeypatch.setattr(
+        pipeline, "video_from_url",
+        lambda url: (_ for _ in ()).throw(RuntimeError("url inválida")),
+    )
+    with pytest.raises(RuntimeError, match="url inválida"):
+        pipeline.run_pipeline(
+            SETTINGS, now=NOW, work_dir=tmp_path, video_url="https://youtu.be/bad"
+        )
+    assert len(calls["notices"]) == 1
+    assert "falló" in calls["notices"][0].lower()

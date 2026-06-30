@@ -66,6 +66,23 @@ def _list_uploads(uploads_url: str) -> list[dict]:
     return info.get("entries") or []
 
 
+def _extract_video(url: str) -> dict:
+    import yt_dlp
+
+    opts = {"quiet": True, "skip_download": True}
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        return ydl.extract_info(url, download=False)
+
+
+def video_from_url(url: str, *, extract=_extract_video) -> VideoMeta:
+    """Construye un VideoMeta a partir de la URL de un episodio puntual.
+
+    Saltea los filtros de find_vod: úsalo para correr el pipeline a mano sobre
+    un video específico (testeo). El `extract` es inyectable para tests.
+    """
+    return _entry_to_video(extract(url))
+
+
 def find_vod(
     channel: str,
     *,

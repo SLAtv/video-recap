@@ -2,7 +2,7 @@ import datetime
 import json
 from pathlib import Path
 
-from recap.find_vod import channel_uploads_url, select_vod, find_vod
+from recap.find_vod import channel_uploads_url, select_vod, find_vod, video_from_url
 
 ENTRIES = json.loads((Path(__file__).parent / "fixtures" / "uploads_entries.json").read_text())
 WEDNESDAY = datetime.date(2026, 6, 24)
@@ -83,3 +83,35 @@ def test_find_vod_dedupes_across_tabs():
     v = find_vod("@miprograma", target_date=WEDNESDAY, list_uploads=fake_list)
     assert v.id == "good01"
     assert calls["n"] == 2  # both tabs were queried
+
+
+def test_video_from_url_builds_video():
+    info = {
+        "id": "ep123",
+        "title": "Episodio de prueba",
+        "webpage_url": "https://www.youtube.com/watch?v=ep123",
+        "duration": 4200,
+        "upload_date": "20260624",
+    }
+    v = video_from_url("https://youtu.be/ep123", extract=lambda url: info)
+    assert v.id == "ep123"
+    assert v.url == "https://www.youtube.com/watch?v=ep123"
+    assert v.duration_seconds == 4200
+    assert v.upload_date == datetime.date(2026, 6, 24)
+
+
+def test_video_from_url_passes_url_to_extractor():
+    captured = {}
+
+    def fake_extract(url):
+        captured["url"] = url
+        return {
+            "id": "ep123",
+            "title": "x",
+            "webpage_url": "https://www.youtube.com/watch?v=ep123",
+            "duration": 4200,
+            "upload_date": "20260624",
+        }
+
+    video_from_url("https://youtu.be/ep123", extract=fake_extract)
+    assert captured["url"] == "https://youtu.be/ep123"

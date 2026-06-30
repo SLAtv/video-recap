@@ -31,10 +31,17 @@ Dos formas:
    python -m venv .venv && .venv/bin/pip install -e ".[dev]"
    cp .env.example .env   # completá los valores
    set -a && source .env && set +a
+
+   # Modo programado: busca el VOD del miércoles por canal + fecha
    .venv/bin/python -m recap
+
+   # Modo episodio puntual: corre el pipeline completo sobre una URL específica
+   # (saltea find_vod). Ideal para testear con un episodio cualquiera.
+   .venv/bin/python -m recap "https://www.youtube.com/watch?v=XXXXXXXXXXX"
    ```
 
-   Requiere `ffmpeg` instalado en el sistema.
+   Ambos modos descargan, transcriben, redactan y te mandan el mail de borrador a
+   `REVIEW_EMAIL`. Requiere `ffmpeg` instalado en el sistema.
 
 ## Tests
 
