@@ -34,13 +34,52 @@ def test_select_vod_rejects_wrong_date():
     assert select_vod(ENTRIES, target_date=datetime.date(2026, 6, 17), min_duration_seconds=2700) is None
 
 
-def test_find_vod_wires_list_uploads():
-    captured = {}
+def test_find_vod_queries_both_tabs():
+    captured = []
 
     def fake_list(url):
-        captured["url"] = url
+        captured.append(url)
         return ENTRIES
 
     v = find_vod("@miprograma", target_date=WEDNESDAY, list_uploads=fake_list)
     assert v.id == "good01"
-    assert captured["url"] == "https://www.youtube.com/@miprograma/videos"
+    assert captured == [
+        "https://www.youtube.com/@miprograma/videos",
+        "https://www.youtube.com/@miprograma/streams",
+    ]
+
+
+def test_select_vod_accepts_next_day_for_utc_boundary():
+    # Show aired Wed 20hs ART but yt-dlp reports Thursday (UTC). target_date is Wednesday.
+    thursday_entry = [{
+        "id": "late01",
+        "title": "Programa que cruzó la medianoche UTC",
+        "webpage_url": "https://www.youtube.com/watch?v=late01",
+        "duration": 5400,
+        "upload_date": "20260625",  # Thursday = WEDNESDAY + 1
+    }]
+    v = select_vod(thursday_entry, target_date=WEDNESDAY, min_duration_seconds=2700)
+    assert v is not None
+    assert v.id == "late01"
+
+
+def test_find_vod_survives_a_failing_tab():
+    def fake_list(url):
+        if url.endswith("/streams"):
+            raise RuntimeError("no streams tab")
+        return ENTRIES
+
+    v = find_vod("@miprograma", target_date=WEDNESDAY, list_uploads=fake_list)
+    assert v.id == "good01"
+
+
+def test_find_vod_dedupes_across_tabs():
+    calls = {"n": 0}
+
+    def fake_list(url):
+        calls["n"] += 1
+        return ENTRIES  # same entries from both tabs
+
+    v = find_vod("@miprograma", target_date=WEDNESDAY, list_uploads=fake_list)
+    assert v.id == "good01"
+    assert calls["n"] == 2  # both tabs were queried

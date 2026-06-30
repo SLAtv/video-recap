@@ -11,6 +11,18 @@ def channel_uploads_url(channel: str) -> str:
     return f"https://www.youtube.com/@{channel}/videos"
 
 
+def channel_streams_url(channel: str) -> str:
+    if channel.startswith("@"):
+        return f"https://www.youtube.com/{channel}/streams"
+    if channel.startswith("UC"):
+        return f"https://www.youtube.com/channel/{channel}/streams"
+    return f"https://www.youtube.com/@{channel}/streams"
+
+
+def channel_tab_urls(channel: str) -> list[str]:
+    return [channel_uploads_url(channel), channel_streams_url(channel)]
+
+
 def _entry_to_video(entry: dict) -> VideoMeta:
     return VideoMeta(
         id=entry["id"],
@@ -27,9 +39,12 @@ def select_vod(
     target_date: datetime.date,
     min_duration_seconds: int,
 ) -> VideoMeta | None:
-    target_str = target_date.strftime("%Y%m%d")
+    valid_dates = {
+        target_date.strftime("%Y%m%d"),
+        (target_date + datetime.timedelta(days=1)).strftime("%Y%m%d"),
+    }
     for entry in entries:
-        if entry.get("upload_date") != target_str:
+        if entry.get("upload_date") not in valid_dates:
             continue
         if int(entry.get("duration") or 0) < min_duration_seconds:
             continue
@@ -58,5 +73,17 @@ def find_vod(
     min_duration_seconds: int = 2700,
     list_uploads=_list_uploads,
 ) -> VideoMeta | None:
-    entries = list_uploads(channel_uploads_url(channel))
+    entries: list[dict] = []
+    seen: set = set()
+    for url in channel_tab_urls(channel):
+        try:
+            tab_entries = list_uploads(url)
+        except Exception:  # noqa: BLE001 - a missing /streams tab must not kill the run
+            continue
+        for entry in tab_entries:
+            eid = entry.get("id")
+            if eid in seen:
+                continue
+            seen.add(eid)
+            entries.append(entry)
     return select_vod(entries, target_date=target_date, min_duration_seconds=min_duration_seconds)
