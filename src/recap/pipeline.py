@@ -9,7 +9,7 @@ from groq import Groq
 
 from .config import Settings
 from .download_audio import download_audio
-from .find_vod import find_vod, video_from_url
+from .find_vod import find_vod, find_vod_by_title, video_from_url
 from .send_draft import send_draft, send_notice
 from .transcribe import transcribe
 from .write_email import write_email
@@ -48,6 +48,18 @@ def run_pipeline(
         if video_url is not None:
             # Modo manual: un episodio puntual, salteando find_vod.
             video = video_from_url(video_url)
+        elif settings.title_keyword:
+            video = find_vod_by_title(settings.youtube_channel, title_keyword=settings.title_keyword)
+            if video is None:
+                send_notice(
+                    "No encontré el programa de esta semana",
+                    f"<p>No apareció ningún VOD con '{settings.title_keyword}' en el título "
+                    f"(duración ≥ 45 min) en los últimos uploads del canal. "
+                    f"Revisá manualmente el canal.</p>",
+                    to=settings.review_email,
+                    api_key=settings.resend_api_key,
+                )
+                return
         else:
             target_date = now.astimezone(_ART).date() - datetime.timedelta(days=1)
             video = find_vod(settings.youtube_channel, target_date=target_date)

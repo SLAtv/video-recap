@@ -5,3 +5,6 @@ __pycache__/
 *.wav
 *.egg-info/
 .pytest_cache/
+.claude/
+.superpowers/
+docs/

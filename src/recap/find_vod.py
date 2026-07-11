@@ -83,6 +83,45 @@ def video_from_url(url: str, *, extract=_extract_video) -> VideoMeta:
     return _entry_to_video(extract(url))
 
 
+def select_vod_by_title(
+    entries: list[dict],
+    *,
+    title_keyword: str,
+    min_duration_seconds: int,
+) -> VideoMeta | None:
+    keyword = title_keyword.lower()
+    for entry in entries:
+        if keyword not in (entry.get("title") or "").lower():
+            continue
+        if int(entry.get("duration") or 0) < min_duration_seconds:
+            continue
+        return _entry_to_video(entry)
+    return None
+
+
+def find_vod_by_title(
+    channel: str,
+    *,
+    title_keyword: str,
+    min_duration_seconds: int = 2700,
+    list_uploads=_list_uploads,
+) -> VideoMeta | None:
+    entries: list[dict] = []
+    seen: set = set()
+    for url in channel_tab_urls(channel):
+        try:
+            tab_entries = list_uploads(url)
+        except Exception:  # noqa: BLE001
+            continue
+        for entry in tab_entries:
+            eid = entry.get("id")
+            if eid in seen:
+                continue
+            seen.add(eid)
+            entries.append(entry)
+    return select_vod_by_title(entries, title_keyword=title_keyword, min_duration_seconds=min_duration_seconds)
+
+
 def find_vod(
     channel: str,
     *,
