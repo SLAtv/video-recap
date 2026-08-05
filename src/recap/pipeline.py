@@ -1,4 +1,5 @@
 import datetime
+import html
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
@@ -27,9 +28,10 @@ def build_run_url(env: Mapping[str, str]) -> str | None:
 
 
 def _error_html(error: Exception, run_url: str | None) -> str:
-    parts = [f"<p>Algo falló generando el recap:</p><pre>{error!r}</pre>"]
+    parts = [f"<p>Algo falló generando el recap:</p><pre>{html.escape(repr(error))}</pre>"]
     if run_url:
-        parts.append(f'<p>Log del run: <a href="{run_url}">{run_url}</a></p>')
+        safe_url = html.escape(run_url, quote=True)
+        parts.append(f'<p>Log del run: <a href="{safe_url}">{safe_url}</a></p>')
     return "".join(parts)
 
 

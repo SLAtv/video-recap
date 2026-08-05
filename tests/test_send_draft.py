@@ -21,6 +21,12 @@ def test_build_review_html_escapes_markdown_block():
     assert "&lt;script&gt;" in out  # el markdown crudo va escapado, no ejecutable
 
 
+def test_build_review_html_blocks_unsafe_link_schemes():
+    draft = EmailDraft(subject="s", markdown="[link](javascript:alert(1))", html="")
+    out = sd.build_review_html(draft)
+    assert "javascript:" not in out
+
+
 def test_send_draft_calls_resend_with_payload(monkeypatch):
     captured = {}
 
